@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VleeFruit Sorter 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  calm product studio, the device is the hero
+   IDEA   a turntable product render you would put on a pitch slide
+   PICTURE the full sorter in 3D, slope and electronics box included, with a live sorting cycle
+   COLOUR corrugated white and board grey from the prototype, apple red accent, leaf green for accept
+   TYPE   Space Grotesk titles, Inter UI */
+:root{color-scheme:light dark;--bg:#14171b;--panel:rgba(20,23,27,.78);--ink:#f2f2ee;--mute:#a9b0b8;--line:rgba(255,255,255,.12);--red:#e2392f;--green:#3fb66b;--blue:#3d7bff}
+:root.white{--bg:#ffffff;--panel:rgba(255,255,255,.86);--ink:#16191d;--mute:#5d646c;--line:rgba(0,0,0,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%}
+.head{position:fixed;left:max(3vw,16px);top:max(3vh,16px);max-width:min(440px,80vw);pointer-events:none}
+.head h1{font:700 clamp(26px,3.4vw,44px)/1.05 "Space Grotesk",sans-serif;margin:0 0 8px;text-wrap:balance}
+.head p{margin:0;color:var(--mute);font-size:15px}
+.labels{position:fixed;inset:0;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:600 12.5px/1.2 Inter,sans-serif;white-space:nowrap;transition:opacity .25s}
+.lb span{background:var(--panel);border:1px solid var(--line);padding:4px 8px;border-radius:6px;backdrop-filter:blur(6px)}
+.lb i{width:1px;height:18px;background:var(--ink);opacity:.55}
+.lb b{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(226,57,47,.25)}
+.hide .lb{opacity:0}
+.cycle{position:fixed;right:max(3vw,16px);top:max(3vh,16px);width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;backdrop-filter:blur(8px)}
+.cycle h2{font:600 13px/1.2 Inter,sans-serif;margin:0 0 10px;color:var(--mute)}
+.cycle ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.cycle li{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mute);padding:3px 6px;border-radius:6px}
+.cycle li::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;flex:none}
+.cycle li.on{color:var(--ink);background:rgba(61,123,255,.18)}
+.cycle li.on::before{background:var(--blue);border-color:var(--blue)}
+.verdict{margin-top:10px;font:700 15px/1.2 "Space Grotesk",sans-serif;min-height:20px}
+.bar{position:fixed;left:50%;bottom:max(2.5vh,12px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;backdrop-filter:blur(8px)}
+.bar .grp{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.bar .sep{width:1px;background:var(--line);margin:4px 2px}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:9px;min-height:40px;padding:0 13px;cursor:pointer}
+button:hover{background:rgba(127,127,127,.14)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{position:fixed;left:max(3vw,16px);bottom:max(2.5vh,12px);font-size:12.5px;color:var(--mute);max-width:260px}
+@media(max-width:900px){.cycle{display:none}.note{display:none}}
+@media(max-width:600px){.head p{display:none}button{padding:0 9px;font-size:13px}}
+.shot .bar,.shot .cycle,.shot .note{display:none}
+.shot.notitle .head{display:none}
+</style>
+<div id="stage"></div>
+<div class="labels" id="labels"></div>
+<header class="head">
+  <h1>VleeFruit ripeness sorter</h1>
+  <p>Fruit rolls down one straight slope into the camera chamber, gets graded in the cloud, then continues to the accept or reject bin.</p>
+</header>
+<aside class="cycle" aria-live="polite">
+  <h2>Sorting cycle</h2>
+  <ol id="steps"></ol>
+  <div class="verdict" id="verdict"></div>
+</aside>
+<nav class="bar" aria-label="Model controls">
+  <div class="grp" id="views"></div>
+  <span class="sep"></span>
+  <div class="grp">
+    <button id="bPlay" aria-pressed="true">Sorting cycle</button>
+    <button id="bExplode" aria-pressed="false">Exploded</button>
+    <button id="bCut" aria-pressed="true">Cutaway</button>
+    <button id="bLabels" aria-pressed="true">Labels</button>
+    <button id="bBack" aria-pressed="false">White backdrop</button>
+  </div>
+</nav>
+<p class="note">Drag to orbit, scroll to zoom. Proportions follow the current cardboard prototype; dimensions are approximate.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,1,2000);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.49;controls.minDistance=40;controls.maxDistance=420;
+
+// ---------- lights
+scene.add(new THREE.HemisphereLight(0xffffff,0x40444a,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.85);
+sun.position.set(60,120,80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,near:10,far:400});sun.shadow.bias=-0.0006;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xdfe8ff,0.3);fill.position.set(-80,50,-40);scene.add(fill);
+
+// ---------- materials (corrugated plastic texture)
+function corrugated(base,line){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,256,256);g.strokeStyle=line;g.lineWidth=1.2;
+  for(let x=0;x<256;x+=8){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,256);g.stroke()}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.encoding=THREE.sRGBEncoding;return t;
+}
+const M={
+  white:new THREE.MeshStandardMaterial({map:corrugated('#f1f1ec','#e1e1db'),roughness:.82}),
+  cut:new THREE.MeshStandardMaterial({map:corrugated('#f1f1ec','#e1e1db'),roughness:.82,transparent:true,opacity:.18,depthWrite:false}),
+  grey:new THREE.MeshStandardMaterial({map:corrugated('#8f969d','#858c93'),roughness:.8}),
+  dark:new THREE.MeshStandardMaterial({color:0x6d747b,roughness:.85}),
+  lid:new THREE.MeshStandardMaterial({map:corrugated('#8f969d','#858c93'),roughness:.8,transparent:true,opacity:1}),
+  black:new THREE.MeshStandardMaterial({color:0x17181a,roughness:.45}),
+  pcb:new THREE.MeshStandardMaterial({color:0x101214,roughness:.5,metalness:.2}),
+  chip:new THREE.MeshStandardMaterial({color:0x9a9a96,roughness:.35,metalness:.7}),
+  orange:new THREE.MeshStandardMaterial({color:0xf08a24,roughness:.5}),
+  clear:new THREE.MeshStandardMaterial({color:0xdde3e8,roughness:.2,transparent:true,opacity:.55}),
+  blueb:new THREE.MeshStandardMaterial({color:0x1f4fb8,roughness:.5}),
+  cable:new THREE.MeshStandardMaterial({color:0xf4f4f4,roughness:.6}),
+  led:new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff6dd,emissiveIntensity:1.2}),
+  lens:new THREE.MeshStandardMaterial({color:0x223355,roughness:.1,metalness:.6}),
+  gate:new THREE.MeshStandardMaterial({map:corrugated('#e8eefc','#d6def4'),roughness:.7}),
+};
+const wireMats=[0xf08a24,0xf2c230,0x7a4a2a,0xd23b2b,0x2a2a2a,0x3fb66b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.6}));
+
+const box=(w,h,d,m,x=0,y=0,z=0,parent)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(parent||scene).add(o);return o};
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function beam(a,b,w,h,m,parent){ // box from a to b, width w, height h
+  const len=a.distanceTo(b);const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,len),m);
+  o.position.copy(a).add(b).multiplyScalar(.5);o.castShadow=o.receiveShadow=true;parent.add(o);o.lookAt(b.clone().add(parent.position));return o;
+}
+function chute(a,b,w,wallH,parent,{left=true,right=true,lt=[0,1],rt=[0,1]}={}){
+  beam(a,b,w,.5,M.white,parent);
+  const d=b.clone().sub(a);const n=V(-d.z,0,d.x).normalize();
+  const wall=(side,[t0,t1])=>{const off=n.clone().multiplyScalar(side*(w/2+.25));
+    const p=a.clone().lerp(b,t0).add(off).add(V(0,wallH/2,0)),q=a.clone().lerp(b,t1).add(off).add(V(0,wallH/2,0));beam(p,q,.5,wallH,M.white,parent)};
+  if(left)wall(1,lt);if(right)wall(-1,rt);
+}
+function wire(points,mat,r=.22){const c=new THREE.CatmullRomCurve3(points.map(p=>V(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(c,60,r,8),mat);o.castShadow=true;scene.add(o);return o}
+const group=(name)=>{const g=new THREE.Group();g.name=name;g.userData.home=V(0,0,0);scene.add(g);return g};
+
+// ---------- floor & base
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),new THREE.ShadowMaterial({opacity:.28}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.01;floor.receiveShadow=true;scene.add(floor);
+const gBase=group('base');
+box(96,1.2,102,M.grey,0,.6,-8,gBase);
+
+// ---------- one straight slope: back inlet -> chamber -> gate 1 -> sensor box -> splitter
+const TX=0,TZ=-20,TW=16,WT=.6;
+const fy=z=>18.6+(-12-z)*0.275; // floor height along the slope
+const gTop=group('top'),gLow=group('low'),gGate=group('gate1'),gIn=group('inlet');
+// tall camera tower over the detection chamber
+const yB=fy(-28),yF=fy(-12),HG=28.8;
+box(WT,64-1.2,TW,M.white,TX-TW/2,(64+1.2)/2,TZ,gTop);box(WT,64-1.2,TW,M.white,TX+TW/2,(64+1.2)/2,TZ,gTop);
+box(TW,yB-1.2,WT,M.white,TX,(yB+1.2)/2,TZ-TW/2,gTop);box(TW,64-(yB+10),WT,M.white,TX,(64+yB+10)/2,TZ-TW/2,gTop); // back wall, inlet opening
+box(TW,yF-1.2,WT,M.white,TX,(yF+1.2)/2,TZ+TW/2,gTop);box(TW,64-HG-.6,WT,M.cut,TX,(64+HG+.6)/2,TZ+TW/2,gTop); // front wall, gate opening
+beam(V(0,yB,-27.7),V(0,yF,-12.3),TW-1.2,.5,M.white,gTop); // sloped chamber floor
+box(TW+1.2,.8,TW+1.2,M.white,TX,64.4,TZ,gTop); // cap
+box(5,2.2,3.2,M.black,TX,62.6,TZ,gTop);
+const lens=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,24),M.lens);lens.position.set(TX,61.2,TZ);gTop.add(lens);
+[[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz])=>box(sx?.3:12,.5,sz?.3:12,M.led,TX+sx*(TW/2-.5),59.5,TZ+sz*(TW/2-.5),gTop));
+const glow=new THREE.PointLight(0xfff3d6,.6,50);glow.position.set(TX,50,TZ);gTop.add(glow);
+// detection zone outline (red), sits on the chamber floor
+const det=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TW-1.4,9,TW-1.4)),new THREE.LineBasicMaterial({color:0xe2392f}));
+det.position.set(TX,fy(-20)+4.6,TZ);det.rotation.x=Math.atan(.275);gTop.add(det);
+// back inlet, level with the same slope
+const I0=-54;chute(V(0,fy(I0),I0),V(0,yB,-28.4),TW-1.2,4.5,gIn);
+[-48,-38].forEach(z=>{box(1.1,fy(z)-1.2,1.1,M.white,-6,(fy(z)+1.2)/2,z,gIn);box(1.1,fy(z)-1.2,1.1,M.white,6,(fy(z)+1.2)/2,z,gIn)});
+
+// gate 1: door across the chute at the tower front, hinged at the top, servo on the right wall
+const hinge=new THREE.Group();hinge.position.set(TX,HG,-12);gGate.add(hinge);
+box(TW-1.6,HG-yF-.4,.5,M.gate,0,-(HG-yF-.4)/2,0,hinge);
+const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TW-1.6,HG-yF-.4,.5)),new THREE.LineBasicMaterial({color:0x3d7bff}));edge.position.set(0,-(HG-yF-.4)/2,0);hinge.add(edge);
+box(2,4.1,5.4,M.black,TX+TW/2+1.4,HG-1,-12.4,gGate); // MG996R #1
+const horn=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,1,16),M.cable);horn.rotation.z=Math.PI/2;horn.position.set(TX+TW/2+2.8,HG,-12);gGate.add(horn);
+
+// sensor box: lower section after gate 1, open top, IR on the right wall
+chute(V(0,yF,-12),V(0,14.2,4),TW-1.2,11,gLow);
+box(1.2,13,1.2,M.white,-6,7,2,gLow);box(1.2,13,1.2,M.white,6,7,2,gLow);box(1.2,17,1.2,M.white,-6,9,-10,gLow);box(1.2,17,1.2,M.white,6,9,-10,gLow);
+box(.4,1.6,3,M.blueb,TX+TW/2+.6,fy(-6)+4,-6,gLow);
+[-.6,.6].forEach(dz=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.8,12),M.black);e.rotation.z=Math.PI/2;e.position.set(TX+TW/2,fy(-6)+4.3,-6+dz);gLow.add(e)});
+
+// ---------- splitter: plaza + two sloped channels
+const gSplit=group('split');
+const s0=14.2;
+beam(V(0,s0,3.6),V(0,s0-.6,11),TW+2,.5,M.white,gSplit);
+const L0=V(-5,s0-.6,9),L1=V(-29,s0-6,33),R0=V(5,s0-.6,9),R1=V(29,s0-6,33);
+chute(L0,L1,11,4.5,gSplit,{lt:[.42,1]});
+chute(R0,R1,11,4.5,gSplit,{rt:[.42,1]});
+// plaza side walls
+box(.5,4.5,8,M.white,-TW/2-1,s0+1.6,7,gSplit);box(.5,4.5,8,M.white,TW/2+1,s0+1.6,7,gSplit);
+// supports under channels
+[[L0,L1],[R0,R1]].forEach(([a,b])=>[.15,.55,.95].forEach(t=>{const p=a.clone().lerp(b,t);box(1.1,p.y-1.2,1.1,M.white,p.x,(p.y+1.2)/2,p.z,gSplit)}));
+
+// ---------- gate 2 diverter: flap pivots at the V apex, servo at pivot
+const gDiv=group('gate2');
+const pivot=new THREE.Group();pivot.position.set(0,s0-.3,15.5);gDiv.add(pivot);
+box(.9,4,12,M.gate,0,2,-6,pivot);
+const e2=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.9,4,12)),new THREE.LineBasicMaterial({color:0x3d7bff}));e2.position.set(0,2,-6);pivot.add(e2);
+box(4.1,4,2,M.black,0,s0-2.6,15.8,gDiv); // MG996R #2 under the apex
+
+// ---------- bins
+const gBinL=group('binL'),gBinR=group('binR');
+function bin(g,x,z,col){
+  const b=new THREE.Group();b.position.set(x,1.2,z);b.rotation.y=x<0?Math.PI/4:-Math.PI/4;g.add(b);
+  box(14,.5,12,M.grey,0,.25,0,b);box(14,8,.5,M.grey,0,4,6,b);box(14,8,.5,M.grey,0,4,-6,b);box(.5,8,12,M.grey,7,4,0,b);box(.5,8,12,M.grey,-7,4,0,b);
+  box(6,1.2,.2,new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.35}),0,6.4,6.3,b);
+}
+bin(gBinL,-33,37,0x3fb66b);bin(gBinR,33,37,0xe2392f);
+
+// ---------- electronics box (right of tower)
+const gE=group('ebox'),gLid=group('lid');
+const EX=27,EZ=-20,EW=24,ED=28,EH=11;
+box(EW,.5,ED,M.dark,EX,1.45,EZ,gE);
+box(EW,EH,.5,M.grey,EX,1.2+EH/2,EZ+ED/2,gE);box(EW,EH,.5,M.grey,EX,1.2+EH/2,EZ-ED/2,gE);
+box(.5,EH,ED,M.grey,EX+EW/2,1.2+EH/2,EZ,gE);box(.5,EH,ED,M.grey,EX-EW/2,1.2+EH/2,EZ,gE);
+box(EW+.8,.5,ED+.8,M.lid,EX,1.2+EH+.25,EZ,gLid);
+// ESP32-P4 board
+box(7,.25,5,M.pcb,EX+3,1.9,EZ-8,gE);
+box(2,.5,2,M.chip,EX+2,2.2,EZ-8.6,gE);box(1.4,.6,1.6,M.chip,EX+4.8,2.25,EZ-9.2,gE);box(1,.7,1.4,M.black,EX+5.2,2.3,EZ-6.6,gE);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.9,12),M.chip);cap.position.set(EX+.6,2.4,EZ-7);gE.add(cap);
+// mini breadboard
+box(4.4,.9,3.4,M.black,EX+1,2.1,EZ-1,gE);
+// Wago 221 blocks
+[3.5,7.5].forEach(dz=>{box(3.2,1.4,1.8,M.clear,EX-5,2.4,EZ+dz,gE);for(let i=0;i<5;i++)box(.5,.5,1.4,M.orange,EX-6.3+i*.65,3.3,EZ+dz-.1,gE)});
+// DC barrel jack + 5 V input
+const jack=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,3.4,20),M.black);jack.rotation.z=Math.PI/2;jack.position.set(EX+6,2.6,EZ+5,);gE.add(jack);
+box(1.6,1.4,1.6,new THREE.MeshStandardMaterial({color:0x2d7d46}),EX+3.6,2.4,EZ+5,gE);
+// internal wiring
+wire([[EX-3.4,2.6,EZ+3.5],[EX-1,3,EZ+4.4],[EX+2.6,2.6,EZ+5]],wireMats[3],.16);
+wire([[EX-3.4,2.6,EZ+7.5],[EX,3.2,EZ+8],[EX+2.6,2.6,EZ+5.6]],wireMats[4],.16);
+wire([[EX+1,2.6,EZ-2.5],[EX+2,3,EZ-5],[EX+3,2.1,EZ-7]],wireMats[1],.14);
+// external wiring: box -> gate 1 servo, IR sensor, gate 2 servo, camera USB
+wire([[EX-12,6,EZ-2],[EX-14,18,-14],[TX+TW/2+1.6,HG-3,-12.4]],wireMats[0]);
+wire([[EX-12,5,EZ],[EX-14,12,-9],[TX+TW/2+.8,fy(-6)+3.4,-6]],wireMats[5],.18);
+wire([[EX-6,2,EZ+14],[16,2.2,8],[6,2.4,14],[1.6,s0-4.6,15.8]],wireMats[1]);
+// LED strip USB cable with inline switch up the back-right corner
+wire([[EX-11,2,EZ-11],[TX+TW/2+.6,2.2,TZ-TW/2-.6],[TX+TW/2+.6,30,TZ-TW/2-.6],[TX+TW/2+.6,63,TZ-TW/2-.6],[TX+4,65,TZ-4]],M.cable,.22);
+box(1.4,3.2,1,M.cable,TX+TW/2+.9,42,TZ-TW/2-.6,gTop);
+wire([[TX+3,63.8,TZ+1],[TX+TW/2+1,63.6,TZ+3],[TX+TW/2+1.6,40,TZ+6],[EX-12,9,EZ+6]],M.black,.2);
+
+// ---------- fruit
+const fruit=new THREE.Group();
+const skinA=new THREE.MeshStandardMaterial({color:0xc9241e,roughness:.4}),skinR=new THREE.MeshStandardMaterial({color:0x7c6a2a,roughness:.6});
+const ball=new THREE.Mesh(new THREE.SphereGeometry(3.2,32,24),skinA);ball.scale.y=.92;ball.castShadow=true;fruit.add(ball);
+const stem=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,1.4,8),new THREE.MeshStandardMaterial({color:0x4a3220}));stem.position.y=3.2;fruit.add(stem);
+const leaf=new THREE.Mesh(new THREE.SphereGeometry(.8,12,8),new THREE.MeshStandardMaterial({color:0x3fb66b}));leaf.scale.set(1.2,.25,.6);leaf.position.set(.8,3.5,0);fruit.add(leaf);
+scene.add(fruit);
+
+// ---------- labels
+const anchors=[
+ ['Camera + LED ring',V(TX,64.8,TZ),gTop],
+ ['Detection chamber',V(TX-5,fy(-20)+9.5,TZ+7.6),gTop],
+ ['Sloped inlet',V(0,fy(-46)+5,-46),gIn],
+ ['Gate 1 servo',V(TX+TW/2+1.4,HG+1.2,-12.4),gGate],
+ ['IR sensor',V(TX+TW/2+.6,fy(-6)+5,-6),gLow],
+ ['Sensor box',V(-4,fy(-2)+11.5,-2),gLow],
+ ['Gate 2 diverter',V(0,s0+4.3,15),gDiv],
+ ['Accept bin',V(-33,10,37),gBinL],
+ ['Reject bin',V(33,10,37),gBinR],
+ ['Electronics box · ESP32-P4',V(EX,13,EZ),gLid],
+];
+const lbWrap=$('#labels');
+lbWrap.innerHTML=anchors.map(a=>`<div class="lb"><span>${a[0]}</span><i></i><b></b></div>`).join('');
+const lbEls=[...lbWrap.children];
+
+// ---------- explode
+const explode={top:V(0,18,0),inlet:V(0,0,-16),gate1:V(0,6,6),low:V(0,0,8),split:V(0,0,18),gate2:V(0,10,18),binL:V(-10,0,12),binR:V(10,0,12),ebox:V(18,0,0),lid:V(18,16,0),base:V(0,0,0)};
+let exT=0,exGoal=0;
+
+// ---------- sorting cycle
+const steps=['Wait for fruit','Fruit on gate 1','Settle','Capture photo','Classify (MQTT)','Set diverter','Release gate 1','Roll down the slope','Into bin, reset'];
+$('#steps').innerHTML=steps.map(s=>`<li>${s}</li>`).join('');
+const stepEls=[...$('#steps').children];
+const T=[0,.5,2.1,2.6,3.2,4.6,5.2,5.8,7.6,9.2];
+let accept=true,playing=true,tc=0,lastStep=-1;
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2,fall=t=>t*t;
+const lerp=(a,b,t)=>a.clone().lerp(b,t);
+function fruitPos(t){
+  const r=3.1,side=accept?-1:1; // accept rolls left, reject right
+  const at=z=>V(0,fy(z)+r,z);
+  const P={in0:at(I0+2),rest:at(-15.6),box1:at(4),ch0:V(side*5,13.6+r,9.5),ch1:V(side*29,8.2+r,33)};
+  if(t<T[1])return null;
+  if(t<T[2]){const u=(t-T[1])/(T[2]-T[1]);return lerp(P.in0,P.rest,ease(u))}
+  if(t<T[7])return P.rest;
+  if(t<T[8]){const u=(t-T[7])/(T[8]-T[7]);const seg=[P.rest,P.box1,P.ch0,P.ch1];const k=Math.min(2,Math.floor(u*3));return lerp(seg[k],seg[k+1],u*3-k)}
+  if(t<T[8]+.5){const u=(t-T[8])/.5;return lerp(P.ch1,V(side*33,2+r,37),fall(u))}
+  return V(side*33,2+r,37);
+}
+function setVerdict(i){
+  const v=$('#verdict');
+  if(i<4){v.textContent='';return}
+  if(i===4){v.textContent='Grading…';v.style.color='var(--mute)';return}
+  v.textContent=accept?'← Ripe · accept':'Overripe · reject →';v.style.color=accept?'var(--green)':'var(--red)';
+}
+function animate(dt){
+  if(playing){tc+=dt;if(tc>T[9]){tc=0;accept=!accept;ball.material=accept?skinA:skinR}}
+  const t=tc;let i=0;while(i<8&&t>=T[i+1])i++;
+  if(i!==lastStep){stepEls.forEach((e,k)=>e.classList.toggle('on',k===i));setVerdict(i);lastStep=i}
+  // gate 1
+  const g=t<T[6]?0:t<T[6]+.35?(t-T[6])/.35:t<T[8]?1:t<T[8]+.5?1-(t-T[8])/.5:0;
+  hinge.rotation.x=-1.25*ease(Math.max(0,Math.min(1,g)));
+  // diverter: tip swings to block the other side
+  const side=accept?-1:1;
+  const d=t<T[5]?0:t<T[6]?(t-T[5])/(T[6]-T[5]):t<T[8]+.6?1:t<T[9]?1-(t-T[8]-.6)/(T[9]-T[8]-.6):0;
+  pivot.rotation.y=side*.5*ease(Math.max(0,Math.min(1,d)));
+  // capture flash
+  const flash=t>=T[3]&&t<T[4]?1-(t-T[3])/(T[4]-T[3]):0;
+  glow.intensity=.6+flash*3;det.material.color.setHex(flash>0?0xffffff:0xe2392f);
+  const p=fruitPos(t);fruit.visible=!!p&&exT<.05;if(p)fruit.position.copy(p);
+}
+
+// ---------- views
+const views={Hero:[[96,84,136],[3,26,-2]],Slope:[[-150,36,-6],[0,28,-4]],Front:[[0,56,168],[0,26,0]],Top:[[0,178,6],[0,0,2]],Electronics:[[58,52,16],[26,3,-19]],Exploded:[[112,108,165],[3,33,-2]]};
+$('#views').innerHTML=Object.keys(views).filter(k=>k!=='Exploded').map((k,i)=>`<button data-v="${k}" aria-pressed="${i===0}">${k}</button>`).join('');
+let fly=null;
+function go(k,instant){const [p,tg]=views[k];
+  [...$('#views').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));
+  const to={p:V(...p),t:V(...tg)};
+  if(instant){camera.position.copy(to.p);controls.target.copy(to.t);fly=null}else fly={from:{p:camera.position.clone(),t:controls.target.clone()},to,u:0};
+  M.lid.opacity=k==='Electronics'?.15:1;M.lid.depthWrite=k!=='Electronics';
+}
+$('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+const tog=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.currentTarget;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);fn(on)});
+tog('#bPlay',on=>playing=on);
+tog('#bExplode',on=>{exGoal=on?1:0;go(on?'Exploded':'Hero')});
+tog('#bCut',on=>{M.cut.opacity=on?.18:1;M.cut.transparent=on;M.cut.depthWrite=!on;M.cut.needsUpdate=true});
+tog('#bLabels',on=>lbWrap.classList.toggle('hide',!on));
+function setBack(on){document.documentElement.classList.toggle('white',on);scene.background=new THREE.Color(on?0xffffff:0x14171b);floor.material.opacity=on?.16:.28}
+tog('#bBack',setBack);
+
+// ---------- loop
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+const tmp=new THREE.Vector3();
+function placeLabels(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  anchors.forEach((a,i)=>{tmp.copy(a[1]).add(a[2].position).project(camera);
+    const el=lbEls[i];const vis=tmp.z<1&&Math.abs(tmp.x)<1.1&&Math.abs(tmp.y)<1.1;
+    el.style.display=vis?'':'none';if(vis){el.style.left=((tmp.x+1)/2*w)+'px';el.style.top=((1-tmp.y)/2*h)+'px'}});
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  exT+=(exGoal-exT)*Math.min(1,dt*5);
+  scene.children.forEach(g=>{if(explode[g.name])g.position.copy(explode[g.name]).multiplyScalar(exT)});
+  if(fly){fly.u=Math.min(1,fly.u+dt*1.4);const u=ease(fly.u);camera.position.lerpVectors(fly.from.p,fly.to.p,u);controls.target.lerpVectors(fly.from.t,fly.to.t,u);if(fly.u>=1)fly=null}
+  animate(dt);controls.update();renderer.render(scene,camera);placeLabels();
+  requestAnimationFrame(frame);
+}
+// shot hooks for still renders: ?shot=Hero&t=3.5&accept=1&explode=1&white=1&labels=0&title=0
+window.__shot=(o)=>{document.body.classList.add('shot');if(o.title===0)document.body.classList.add('notitle');
+  if(o.white)setBack(true);if(o.labels===0)lbWrap.classList.add('hide');playing=false;accept=o.accept!==0;ball.material=accept?skinA:skinR;tc=o.t??3.2;
+  exGoal=exT=o.explode?1:0;go(o.view||'Hero',true);if(o.lid===0){M.lid.opacity=.15;M.lid.depthWrite=false}};
+setBack(false);resize();go('Hero',true);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

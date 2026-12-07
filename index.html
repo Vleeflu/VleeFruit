@@ -149,7 +149,7 @@ floor.rotation.x=-Math.PI/2;floor.position.y=-.01;floor.receiveShadow=true;scene
 const gBase=group('base');
 box(96,1.2,102,M.grey,0,.6,-8,gBase);
 
-// ---------- one straight slope: back inlet -> chamber -> gate 1 -> sensor box -> splitter
+// ---------- one straight slope: back inlet -> chamber -> gate 1 -> exit chute -> splitter
 const TX=0,TZ=-20,TW=16,WT=.6;
 const fy=z=>18.6+(-12-z)*0.275; // floor height along the slope
 const gTop=group('top'),gLow=group('low'),gGate=group('gate1'),gIn=group('inlet');
@@ -179,10 +179,12 @@ box(2,4.1,5.4,M.black,TX+TW/2+1.4,HG-1,-12.4,gGate); // MG996R #1
 const horn=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,1,16),M.cable);horn.rotation.z=Math.PI/2;horn.position.set(TX+TW/2+2.8,HG,-12);gGate.add(horn);
 
 // sensor box: lower section after gate 1, open top, IR on the right wall
-chute(V(0,yF,-12),V(0,14.2,4),TW-1.2,11,gLow);
+chute(V(0,yF,-12),V(0,14.2,4),TW-1.2,6.5,gLow); // low side walls
 box(1.2,13,1.2,M.white,-6,7,2,gLow);box(1.2,13,1.2,M.white,6,7,2,gLow);box(1.2,17,1.2,M.white,-6,9,-10,gLow);box(1.2,17,1.2,M.white,6,9,-10,gLow);
-box(.4,1.6,3,M.blueb,TX+TW/2+.6,fy(-6)+4,-6,gLow);
-[-.6,.6].forEach(dz=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.8,12),M.black);e.rotation.z=Math.PI/2;e.position.set(TX+TW/2,fy(-6)+4.3,-6+dz);gLow.add(e)});
+// IR FC-51 on the tower's right wall, in the chamber just before gate 1 (sees the waiting fruit)
+const IRZ=-17,IRY=fy(-16)+4.2;
+box(.4,1.6,3,M.blueb,TX+TW/2+.6,IRY,IRZ,gTop);
+[-.6,.6].forEach(dz=>{const e=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.8,12),M.black);e.rotation.z=Math.PI/2;e.position.set(TX+TW/2,IRY+.3,IRZ+dz);gTop.add(e)});
 
 // ---------- splitter: plaza + two sloped channels
 const gSplit=group('split');
@@ -236,7 +238,7 @@ wire([[EX-3.4,2.6,EZ+7.5],[EX,3.2,EZ+8],[EX+2.6,2.6,EZ+5.6]],wireMats[4],.16);
 wire([[EX+1,2.6,EZ-2.5],[EX+2,3,EZ-5],[EX+3,2.1,EZ-7]],wireMats[1],.14);
 // external wiring: box -> gate 1 servo, IR sensor, gate 2 servo, camera USB
 wire([[EX-12,6,EZ-2],[EX-14,18,-14],[TX+TW/2+1.6,HG-3,-12.4]],wireMats[0]);
-wire([[EX-12,5,EZ],[EX-14,12,-9],[TX+TW/2+.8,fy(-6)+3.4,-6]],wireMats[5],.18);
+wire([[EX-12,5,EZ],[EX-14,14,-17],[TX+TW/2+.8,IRY-.6,IRZ]],wireMats[5],.18);
 wire([[EX-6,2,EZ+14],[16,2.2,8],[6,2.4,14],[1.6,s0-4.6,15.8]],wireMats[1]);
 // LED strip USB cable with inline switch up the back-right corner
 wire([[EX-11,2,EZ-11],[TX+TW/2+.6,2.2,TZ-TW/2-.6],[TX+TW/2+.6,30,TZ-TW/2-.6],[TX+TW/2+.6,63,TZ-TW/2-.6],[TX+4,65,TZ-4]],M.cable,.22);
@@ -257,8 +259,8 @@ const anchors=[
  ['Detection chamber',V(TX-5,fy(-20)+9.5,TZ+7.6),gTop],
  ['Sloped inlet',V(0,fy(-46)+5,-46),gIn],
  ['Gate 1 servo',V(TX+TW/2+1.4,HG+1.2,-12.4),gGate],
- ['IR sensor',V(TX+TW/2+.6,fy(-6)+5,-6),gLow],
- ['Sensor box',V(-4,fy(-2)+11.5,-2),gLow],
+ ['IR sensor',V(TX+TW/2+.6,IRY+1,IRZ),gTop],
+ ['Exit chute',V(-4,fy(-2)+7,-2),gLow],
  ['Gate 2 diverter',V(0,s0+4.3,15),gDiv],
  ['Accept bin',V(-33,10,37),gBinL],
  ['Reject bin',V(33,10,37),gBinR],

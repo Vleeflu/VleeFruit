@@ -176,10 +176,10 @@ function chute(a,b,w,wallH,parent,{left=true,right=true,lt=[0,1],rt=[0,1]}={},ma
 function wire(points,mat,r=.22){const c=new THREE.CatmullRomCurve3(points.map(p=>V(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(c,60,r,8),mat);o.castShadow=true;ROOT.add(o);return o}
 const group=(name)=>{const g=new THREE.Group();g.name=name;ROOT.add(g);return g};
 function makeFruit(mat){
-  const f=new THREE.Group();const ball=new THREE.Mesh(new THREE.SphereGeometry(3.2,32,24),mat);ball.scale.y=.92;ball.castShadow=true;f.add(ball);
+  const f=new THREE.Group();const ball=new THREE.Mesh(new THREE.SphereGeometry(3.1,32,24),mat);ball.castShadow=true;f.add(ball);
   const spin=new THREE.Group();f.add(spin);spin.add(ball);
-  const st=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,1.4,8),stemMat);st.position.y=3.2;spin.add(st);
-  const lf=new THREE.Mesh(new THREE.SphereGeometry(.8,12,8),leafMat);lf.scale.set(1.2,.25,.6);lf.position.set(.8,3.5,0);spin.add(lf);
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,1.4,8),stemMat);st.position.y=3.15;spin.add(st);
+  const lf=new THREE.Mesh(new THREE.SphereGeometry(.8,12,8),leafMat);lf.scale.set(1.2,.25,.6);lf.position.set(.8,3.35,0);spin.add(lf);
   f.userData={ball,spin};return f;
 }
 
@@ -229,8 +229,8 @@ box(.4,1.6,3,M.blueb,TX+TW/2+.6,IRY,IRZ,gTop);
 const gSplit=group('split');const s0=14.2;P.s0=s0;
 beam(V(0,s0,3.6),V(0,s0-.6,11),TW+2,.5,M.white,gSplit);
 const L0=V(-5,s0-.6,9),L1=V(-29,s0-6,33),R0=V(5,s0-.6,9),R1=V(29,s0-6,33);
-chute(L0,L1,11,4.5,gSplit,{lt:[.42,1]});chute(R0,R1,11,4.5,gSplit,{rt:[.42,1]});
-box(.5,4.5,8,M.white,-TW/2-1,s0+1.6,7,gSplit);box(.5,4.5,8,M.white,TW/2+1,s0+1.6,7,gSplit);
+chute(L0,L1,11,4.5,gSplit);chute(R0,R1,11,4.5,gSplit);
+box(.5,4.5,2.4,M.white,-TW/2-1,s0+1.9,4.1,gSplit);box(.5,4.5,2.4,M.white,TW/2+1,s0+1.9,4.1,gSplit);
 [[L0,L1],[R0,R1]].forEach(([a,b])=>[.15,.55,.95].forEach(t=>{const p=a.clone().lerp(b,t);box(1.1,p.y-1.2,1.1,M.white,p.x,(p.y+1.2)/2,p.z,gSplit)}));
 // gate 2 diverter
 const gDiv=group('gate2');
@@ -240,12 +240,14 @@ const e2=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(.9
 box(4.1,4,2,M.black,0,s0-2.6,15.8,gDiv);
 // bins: left accept, right reject
 const gBinL=group('binL'),gBinR=group('binR');
-function bin(g,x,z,col){
+P.bins={};
+function bin(g,x,z,col,side){
   const b=new THREE.Group();b.position.set(x,1.2,z);b.rotation.y=x<0?Math.PI/4:-Math.PI/4;g.add(b);
-  box(14,.5,12,M.grey,0,.25,0,b);box(14,8,.5,M.grey,0,4,6,b);box(14,8,.5,M.grey,0,4,-6,b);box(.5,8,12,M.grey,7,4,0,b);box(.5,8,12,M.grey,-7,4,0,b);
-  box(6,1.2,.2,std({color:col,emissive:col,emissiveIntensity:.35}),0,6.4,6.3,b);
+  box(14,.5,12,M.grey,0,.25,0,b);box(14,6,.5,M.grey,0,3,6,b);box(14,6,.5,M.grey,0,3,-6,b);box(.5,6,12,M.grey,7,3,0,b);box(.5,6,12,M.grey,-7,3,0,b);
+  box(6,1.2,.2,std({color:col,emissive:col,emissiveIntensity:.35}),0,4.6,6.3,b);
+  P.bins[side]={g:b,list:[]};
 }
-bin(gBinL,-33,37,0x3fb66b);bin(gBinR,33,37,0xe2392f);
+bin(gBinL,-33,37,0x3fb66b,-1);bin(gBinR,33,37,0xe2392f,1);
 // electronics box
 const gE=group('ebox'),gLid=group('lid');
 const EX=27,EZ=-20,EW=24,ED=28,EH=11;P.EX=EX;P.EZ=EZ;
@@ -270,7 +272,6 @@ wire([[EX-11,2,EZ-11],[TX+TW/2+.6,2.2,TZ-TW/2-.6],[TX+TW/2+.6,30,TZ-TW/2-.6],[TX
 box(1.4,3.2,1,M.cable,TX+TW/2+.9,42,TZ-TW/2-.6,gTop);
 wire([[TX+3,63.8,TZ+1],[TX+TW/2+1,63.6,TZ+3],[TX+TW/2+1.6,40,TZ+6],[EX-12,9,EZ+6]],M.black,.2);
 // fruit
-P.fruit=makeFruit(M.ripe);ROOT.add(P.fruit);
 P.anchors=[
  ['Camera + LED ring',V(TX,64.8,TZ),gTop],
  ['Detection chamber',V(TX-5,fy(-20)+9.5,TZ+7.6),gTop],
@@ -279,39 +280,55 @@ P.anchors=[
  ['IR sensor',V(TX+TW/2+.6,IRY+1,IRZ),gTop],
  ['Exit chute',V(-4,fy(-2)+7,-2),gLow],
  ['Gate 2 diverter',V(0,s0+4.3,15),gDiv],
- ['Accept bin',V(-33,10,37),gBinL],
- ['Reject bin',V(33,10,37),gBinR],
+ ['Accept bin',V(-33,8.5,37),gBinL],
+ ['Reject bin',V(33,8.5,37),gBinR],
  ['Electronics box · ESP32-P4',V(EX,13,EZ),gLid],
 ];
 P.explode={top:V(0,18,0),inlet:V(0,0,-16),gate1:V(0,6,6),low:V(0,0,8),split:V(0,0,18),gate2:V(0,10,18),binL:V(-10,0,12),binR:V(10,0,12),ebox:V(18,0,0),lid:V(18,16,0),base:V(0,0,0)};
 P.views={Hero:[[96,84,136],[3,26,-2]],Side:[[-150,36,-6],[0,28,-4]],Front:[[0,56,168],[0,26,0]],Top:[[0,178,6],[0,0,2]],Electronics:[[58,52,16],[26,3,-19]],Exploded:[[112,108,165],[3,33,-2]]};
-P.steps=['Wait for fruit','Fruit on gate 1','Settle','Capture photo','Classify (MQTT)','Set diverter','Release gate 1','Roll down the slope','Into bin, reset'];
-P.T=[0,.5,2.1,2.6,3.2,4.6,5.2,5.8,7.6,9.2];
-P.tc=0;P.accept=true;
+P.steps=['Wait for fruit','Roll in to gate 1','Settle','Capture photo','Classify (cloud, MQTT)','Set diverter','Release gate 1','Roll down the slope','Into bin, reset'];
+P.L0=L0;P.L1=L1;
 }
-function animP(dt,playing){
-  const T=P.T,fy=P.fy;
-  if(playing){P.tc+=dt;if(P.tc>T[9]){P.tc=0;P.accept=!P.accept;P.fruit.userData.ball.material=P.accept?M.ripe:M.over}}
-  const t=P.tc;let i=0;while(i<8&&t>=T[i+1])i++;
+// prototype simulation: one fruit at a time, rolling under gravity along the real floor
+const PS={st:'wait',t:0,f:null,g:'ripe',side:-1,s:0,v:0,d:0,door:0,doorGoal:0,divGoal:0,pts:null,L:0};
+const FRP=3.1,TOP=.25;
+const cIn=z=>V(0,P.fy(z)+TOP+FRP*1.04,z);
+const sRest=-12.25-FRP-.05;
+function rollTo(m,p){const d=p.clone().sub(m.position);d.y=0;const L=d.length();
+  if(L>1e-4&&L<20){m.userData.spin.rotateOnWorldAxis(V(0,1,0).cross(d).normalize(),L/FRP)}m.position.copy(p)}
+function simP(dt){
+  const S=PS;S.t+=dt;
+  if(S.st==='wait'&&S.t>.7){S.g=grade();S.side=S.g==='ripe'?-1:1;S.f=makeFruit(M[S.g]);protoRoot.add(S.f);
+    S.s=P.I0+3;S.v=0;S.dy=7;S.f.position.copy(cIn(S.s)).add(V(0,S.dy,0));S.st='in';S.t=0}
+  else if(S.st==='in'){S.v+=16*dt;S.s+=S.v*dt;if(S.s>=sRest){S.s=sRest;S.v=-.32*S.v;if(Math.abs(S.v)<1.2){S.v=0;S.st='settle';S.t=0}}
+    S.dy=Math.max(0,S.dy-dt*28);rollTo(S.f,cIn(S.s).add(V(0,S.dy,0)))}
+  else if(S.st==='settle'&&S.t>.5){S.st='capture';S.t=0}
+  else if(S.st==='capture'&&S.t>.45){S.st='classify';S.t=0}
+  else if(S.st==='classify'&&S.t>1.3){S.st='divert';S.t=0;S.divGoal=S.side}
+  else if(S.st==='divert'&&S.t>.5){S.st='open';S.t=0;S.doorGoal=1}
+  else if(S.st==='open'&&S.t>.3){const sd=S.side;
+    S.pts=[cIn(sRest),cIn(3.6),V(sd*5,13.85+TOP+FRP,9.4),V(sd*29,8.2+TOP+.15+FRP,33)];
+    S.seg=[];S.L=0;for(let i=1;i<S.pts.length;i++){const l=S.pts[i].distanceTo(S.pts[i-1]);S.seg.push({l,a:Math.max(5,70*(S.pts[i-1].y-S.pts[i].y)/l)});S.L+=l}
+    S.d=0;S.v=0;S.st='out';S.t=0}
+  else if(S.st==='out'){let k=0,acc=0;while(k<S.seg.length-1&&S.d>acc+S.seg[k].l){acc+=S.seg[k].l;k++}
+    S.v=Math.min(26,S.v+S.seg[k].a*dt);S.d=Math.min(S.L,S.d+S.v*dt);const p=along(S.pts,S.d);rollTo(S.f,p);
+    if(p.z>-3)S.doorGoal=0;
+    if(S.d>=S.L){const B=P.bins[S.side];const n=B.list.length;
+      S.from=p.clone();S.to=B.g.localToWorld(V((Math.random()-.5)*7,.5+FRP+Math.floor(n/4)*3.6,(Math.random()-.5)*5));S.st='fly';S.t=0}}
+  else if(S.st==='fly'){const u=Math.min(1,S.t/.42);const p=lerp(S.from,S.to,u);p.y+=Math.sin(u*Math.PI)*2.2;rollTo(S.f,p);
+    if(u>=1){const B=P.bins[S.side];B.list.push(S.f);if(B.list.length>8)protoRoot.remove(B.list.shift());S.f=null;S.st='rest';S.t=0}}
+  else if(S.st==='rest'&&S.t>.6){S.divGoal=0;S.st='wait';S.t=0}
+}
+function drawP(dt){
+  const S=PS;
+  S.door+=(S.doorGoal-S.door)*Math.min(1,dt*10);P.hinge.rotation.x=-1.5*ease(clamp(S.door));
+  P.pivot.rotation.y+=(S.divGoal*.5-P.pivot.rotation.y)*Math.min(1,dt*10);
+  const flash=S.st==='capture'?1-S.t/.45:0;P.glow.intensity=.6+flash*3;P.det.material.color.setHex(flash>0?0xffffff:0xe2392f);
+  const i={wait:0,in:1,settle:2,capture:3,classify:4,divert:5,open:6,out:7,fly:8,rest:8}[S.st];
   setStep(i);
-  setVerdict(i<4?'':i===4?'wait':P.accept?'accept':'reject',P.accept?'Ripe':'Overripe');
-  const g=t<T[6]?0:t<T[6]+.35?(t-T[6])/.35:t<T[8]?1:t<T[8]+.5?1-(t-T[8])/.5:0;
-  P.hinge.rotation.x=-1.25*ease(clamp(g));
-  const side=P.accept?-1:1;
-  const d=t<T[5]?0:t<T[6]?(t-T[5])/(T[6]-T[5]):t<T[8]+.6?1:t<T[9]?1-(t-T[8]-.6)/(T[9]-T[8]-.6):0;
-  P.pivot.rotation.y=side*.5*ease(clamp(d));
-  const flash=t>=T[3]&&t<T[4]?1-(t-T[3])/(T[4]-T[3]):0;
-  P.glow.intensity=.6+flash*3;P.det.material.color.setHex(flash>0?0xffffff:0xe2392f);
-  const r=3.1,at=z=>V(0,fy(z)+r,z);
-  const Q={in0:at(P.I0+2),rest:at(-15.6),box1:at(4),ch0:V(side*5,13.6+r,9.5),ch1:V(side*29,8.2+r,33)};
-  let p=null;
-  if(t<T[1])p=null;
-  else if(t<T[2])p=lerp(Q.in0,Q.rest,ease((t-T[1])/(T[2]-T[1])));
-  else if(t<T[7])p=Q.rest;
-  else if(t<T[8]){const u=(t-T[7])/(T[8]-T[7]);const seg=[Q.rest,Q.box1,Q.ch0,Q.ch1];const k=Math.min(2,Math.floor(u*3));p=lerp(seg[k],seg[k+1],u*3-k)}
-  else if(t<T[8]+.5)p=lerp(Q.ch1,V(side*33,2+r,37),fall((t-T[8])/.5));
-  else p=V(side*33,2+r,37);
-  P.fruit.visible=!!p&&exT<.05;if(p)P.fruit.position.copy(p);
+  const nm={ripe:'Ripe',unripe:'Unripe',over:'Overripe'}[S.g];
+  setVerdict(i<4?'':i===4?'wait':S.side<0?'accept':'reject',nm);
+  const vis=exT<.05;if(S.f)S.f.visible=vis;Object.values(P.bins).forEach(B=>B.list.forEach(m=>m.visible=vis));
 }
 
 /* =====================================================================
@@ -377,7 +394,7 @@ E.rodA=piston(sA);E.rodB=piston(sB);E.ry={A:BY-1.2,B:BY+5.4};
 
 // transfer plate + pneumatic diverter + gravity roller lanes
 beam(V(0,BY-.2,OUT1+.4),V(0,BY-.6,11),19,.5,M.steel,gSplit);
-[-1,1].forEach(s=>box(.5,4,7,M.steel,s*9.6,BY+1.6,7.5,gSplit));
+[-1,1].forEach(s=>box(.5,4,2.4,M.steel,s*9.6,BY+1.6,5.2,gSplit));
 function lane(a,b,w,inner){
   const d=b.clone().sub(a),len=d.length();const n=V(-d.z,0,d.x).normalize();
   [-1,1].forEach(s=>{const off=n.clone().multiplyScalar(s*(w/2+.35));const t0=(s===inner)?.42:0;
@@ -504,7 +521,7 @@ function drawE(dt){
     else if(f.st==='lane')p=along(f.path,f.d);
     else if(f.st==='drop'){p=lerp(f.from,f.to,Math.min(1,f.dt/.4));p.y+=Math.sin(Math.min(1,f.dt/.4)*Math.PI)*2}
     else p=f.to;
-    m.position.copy(p);if(f.roll){m.userData.spin.rotation.x+=f.roll/FR;f.roll=0}
+    rollTo(m,p);f.roll=0;
     m.visible=exT<.05;
   }
   const k=Math.min(1,dt*28);
@@ -587,16 +604,16 @@ function frame(now){
   const R=mode==='p'?protoRoot:entRoot,X=cur().explode;
   R.children.forEach(g=>{if(X[g.name])g.position.copy(X[g.name]).multiplyScalar(exT)});
   if(fly){fly.u=Math.min(1,fly.u+dt*1.4);const u=ease(fly.u);camera.position.lerpVectors(fly.from.p,fly.to.p,u);controls.target.lerpVectors(fly.from.t,fly.to.t,u);if(fly.u>=1)fly=null}
-  if(mode==='p')animP(dt,playing);else{if(playing)simStep(dt);drawE(playing?dt:0)}
+  if(mode==='p'){if(playing)simP(dt);drawP(playing?dt:0)}else{if(playing)simStep(dt);drawE(playing?dt:0)}
   controls.update();renderer.render(scene,camera);placeLabels();
   requestAnimationFrame(frame);
 }
 // hook for still renders
-window.__shot=(o)=>{document.body.classList.add('shot');if(o.title===0)document.body.classList.add('notitle');
+window.__shot=(o)=>{document.body.classList.add('shot');if(o.rnd!=null){let k=0;Math.random=()=>{k++;return k%5===0?.9:(k*.137)%1*o.rnd}}if(o.title===0)document.body.classList.add('notitle');
   if(o.mode==='e')setMode('e',true);
   if(o.white)setBack(true);if(o.labels===0)lbWrap.classList.add('hide');
   if(o.mode==='e'){for(let t=0;t<(o.sim??20);t+=1/60)simStep(1/60);drawE(1/60);playing=false}
-  else{playing=false;P.accept=o.accept!==0;P.fruit.userData.ball.material=P.accept?M.ripe:M.over;P.tc=o.t??3.2}
+  else{for(let t=0;t<(o.t??3.2);t+=1/60){simP(1/60);drawP(1/60)}playing=false}
   exGoal=exT=o.explode?1:0;go(o.view||'Hero',true);if(o.view==='Electronics'){S.door=1;M.lid.opacity=.15;M.lid.depthWrite=false}};
 setBack(false);resize();setMode(location.hash==='#deployed'?'e':'p',true);requestAnimationFrame(frame);
 }
